@@ -320,3 +320,19 @@ def test_hook_state_is_private(indexed):
     (session_file,) = (store.dir / "sessions").glob("*.json")
     assert mode(session_file) == 0o600
     assert mode(store.dir) == 0o700 and mode(cache_root()) == 0o700
+
+
+def test_hook_exclude_keeps_notes_out_of_the_hook_only(indexed, vault_dir):
+    before = context(call(indexed))
+    assert "/sourdough-starter-feeding.md)" in before
+    (vault_dir / ".markdown-memory.toml").write_text(
+        'min_similarity = 0.1\nhook_exclude = ["sourdough-*"]\n'
+    )
+    cfg = load_config(str(vault_dir))
+    out = call(cfg, session="s2")
+    assert out is None or "/sourdough-starter-feeding.md)" not in context(out)
+    # Still part of the vault: explicit search finds it and links to it resolve.
+    from markdown_memory_mcp.search import build_corpus
+
+    corpus = build_corpus(cfg, lambda: HashingEmbedder())
+    assert any(h.note.rel == "sourdough-starter-feeding.md" for h in corpus.search(PROMPT, k=5))

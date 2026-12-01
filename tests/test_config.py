@@ -15,6 +15,18 @@ def test_defaults(vault_dir):
     )
     assert (cfg.budget_soft, cfg.budget_hard) == (13000, 15000)
     assert cfg.required_fields == ("name", "description")
+    assert cfg.hook_exclude == ()
+
+
+def test_hook_exclude_is_read(vault_dir):
+    (vault_dir / ".markdown-memory.toml").write_text('hook_exclude = ["_arsiv/**", "log.md"]\n')
+    assert load_config(str(vault_dir)).hook_exclude == ("_arsiv/**", "log.md")
+
+
+def test_hook_exclude_must_be_a_list(vault_dir):
+    (vault_dir / ".markdown-memory.toml").write_text('hook_exclude = "x"\n')
+    with pytest.raises(ConfigError, match="hook_exclude must be a list"):
+        load_config(str(vault_dir))
 
 
 def test_toml_overrides(vault_dir):

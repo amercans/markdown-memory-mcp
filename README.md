@@ -250,6 +250,7 @@ hard = 15000
 | `index_budget_bytes` | `soft = 13000`, `hard = 15000` | Size limits for index files, checked by VR007. |
 | `max_index_line` | `200` | Longest allowed index line, checked by VR010. |
 | `hook_max_updates` | `20` | Most changed files the hook re-embeds on its own. |
+| `hook_exclude` | `[]` | Glob patterns for notes the hook never injects. They are still indexed, searched by `search` and the MCP server, linted, and count as link targets. Useful for archive folders and logs: unlike `exclude`, links to them do not turn into broken-link errors. |
 | `duplicate_similarity` | `0.92` | Cosine at which VR008 reports a pair. |
 
 `MARKDOWN_MEMORY_CACHE` sets the cache directory. Otherwise it is `$XDG_CACHE_HOME/markdown-memory-mcp` or `~/.cache/markdown-memory-mcp`. Each vault and model pair gets its own subdirectory, and the downloaded models live in `models/` next to them.

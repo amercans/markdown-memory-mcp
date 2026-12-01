@@ -20,7 +20,7 @@ from .embed import EmbedderFactory, default_factory
 from .search import build_corpus
 from .store import Store, atomic_write, cache_root, private_dir
 from .text import fold, words
-from .vault import Resolver
+from .vault import Resolver, is_excluded
 
 MIN_WORDS = 3
 MAX_CONTEXT_CHARS = 4000
@@ -100,7 +100,8 @@ def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str
     }
     state = _session_file(store, session_id) if isinstance(session_id, str) and session_id else None
     seen = _injected(state) if state else set()
-    skip = exclude | seen
+    hidden = {n.rel for n in corpus.notes if is_excluded(n.rel, cfg.hook_exclude)}
+    skip = exclude | seen | hidden
 
     # Rank over every note, so that a strong match that is skipped (already in context)
     # still sets the bar: weaker notes must be close to it, or nothing is injected.

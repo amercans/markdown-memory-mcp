@@ -24,6 +24,7 @@ class Config:
     index_files: tuple[str, ...] = ("MEMORY.md",)
     exclude: tuple[str, ...] = (".obsidian/**", ".trash/**")
     lint_exclude: tuple[str, ...] = ()
+    hook_exclude: tuple[str, ...] = ()
     model: str = DEFAULT_MODEL
     k: int = 3
     min_similarity: float = 0.30
@@ -41,6 +42,7 @@ _KEYS = {
     "index_files",
     "exclude",
     "lint_exclude",
+    "hook_exclude",
     "model",
     "k",
     "min_similarity",
@@ -123,7 +125,7 @@ def _validate(data: dict[str, Any]) -> dict[str, Any]:
         raise ConfigError(f"unknown config keys: {', '.join(unknown)}")
 
     values: dict[str, Any] = {}
-    for key in ("index_files", "exclude", "lint_exclude", "required_fields"):
+    for key in ("index_files", "exclude", "lint_exclude", "hook_exclude", "required_fields"):
         parsed = _str_list(data, key)
         if parsed is not None:
             values[key] = parsed

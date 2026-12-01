@@ -6,6 +6,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `hook_exclude`: glob patterns for notes the hook never injects. Unlike `exclude`, the notes
+  stay in the vault, so explicit search, lint and links to them keep working.
+
 ## [0.2.0] - 2026-11-16
 
 ### Changed
