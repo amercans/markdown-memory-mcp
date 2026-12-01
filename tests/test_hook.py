@@ -59,6 +59,9 @@ def context(out):
         "  /verify the build output  ",
         "two words",
         "tamam sağol",
+        "<task-notification> <summary>how do I keep the sourdough starter alive</summary>",
+        "  <system-reminder>how do I keep the sourdough starter alive</system-reminder>",
+        "This session is being continued from a previous conversation. sourdough starter feeding",
     ],
 )
 def test_short_acknowledgements_and_commands_are_skipped(prompt):

@@ -44,10 +44,22 @@ def is_acknowledgement(prompt: str) -> bool:
     return bool(tokens) and len(tokens) <= 6 and all(fold(t) in _ACK_WORDS for t in tokens)
 
 
+# Messages the harness writes into the prompt slot, not the user: background task results,
+# reminders and the summary that opens a compacted session.
+SYSTEM_PREFIXES = (
+    "<task-notification",
+    "<system-reminder",
+    "This session is being continued from a previous conversation",
+)
+
+
 def should_skip(prompt: str) -> bool:
     stripped = prompt.strip()
     return (
-        stripped.startswith("/") or len(words(stripped)) < MIN_WORDS or is_acknowledgement(stripped)
+        stripped.startswith("/")
+        or stripped.startswith(SYSTEM_PREFIXES)
+        or len(words(stripped)) < MIN_WORDS
+        or is_acknowledgement(stripped)
     )
 
 
