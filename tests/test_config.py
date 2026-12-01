@@ -19,8 +19,8 @@ def test_defaults(vault_dir):
 
 
 def test_hook_exclude_is_read(vault_dir):
-    (vault_dir / ".markdown-memory.toml").write_text('hook_exclude = ["_arsiv/**", "log.md"]\n')
-    assert load_config(str(vault_dir)).hook_exclude == ("_arsiv/**", "log.md")
+    (vault_dir / ".markdown-memory.toml").write_text('hook_exclude = ["archive/**", "log.md"]\n')
+    assert load_config(str(vault_dir)).hook_exclude == ("archive/**", "log.md")
 
 
 def test_hook_exclude_must_be_a_list(vault_dir):

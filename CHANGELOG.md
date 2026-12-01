@@ -6,11 +6,16 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
 ### Added
 - The hook skips harness-written prompts (task notifications, system reminders, the summary
   that opens a compacted session); they are not the user's words.
 - `hook_exclude`: glob patterns for notes the hook never injects. Unlike `exclude`, the notes
   stay in the vault, so explicit search, lint and links to them keep working.
+
+### Compatibility
+- Existing configs work unchanged: `hook_exclude` is optional and defaults to an empty list.
 
 ## [0.2.0] - 2026-11-16
 
