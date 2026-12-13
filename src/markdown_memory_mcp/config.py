@@ -36,6 +36,10 @@ class Config:
     max_index_line: int = 200
     hook_max_updates: int = 20
     duplicate_similarity: float = 0.92
+    hook_skip_indexed: bool = True
+    hook_min_words: int = 3
+    hook_snippet_chars: int = 0
+    hook_name_match: bool = True
 
 
 _KEYS = {
@@ -53,6 +57,10 @@ _KEYS = {
     "max_index_line",
     "hook_max_updates",
     "duplicate_similarity",
+    "hook_skip_indexed",
+    "hook_min_words",
+    "hook_snippet_chars",
+    "hook_name_match",
 }
 
 
@@ -143,10 +151,17 @@ def _validate(data: dict[str, Any]) -> dict[str, Any]:
         ("max_index_line", int, 20, None),
         ("hook_max_updates", int, 0, None),
         ("duplicate_similarity", float, 0.0, 1.0),
+        ("hook_min_words", int, 1, 50),
+        ("hook_snippet_chars", int, 0, 2000),
     ):
         parsed = _number(data, key, kind, lo, hi)
         if parsed is not None:
             values[key] = parsed
+    for key in ("hook_skip_indexed", "hook_name_match"):
+        if key in data:
+            if not isinstance(data[key], bool):
+                raise ConfigError(f"{key} must be true or false")
+            values[key] = data[key]
     if "index_budget_bytes" in data:
         budget = data["index_budget_bytes"]
         if not isinstance(budget, dict) or set(budget) - {"soft", "hard"}:

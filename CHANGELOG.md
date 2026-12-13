@@ -6,6 +6,26 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+### Added
+- Ranking: a third list for notes whose file name the query covers (ASCII-folded stems,
+  generic words such as "project" ignored). `search` results carry `name_match`.
+- Hook: `hook_name_match` keeps a note whose whole file-name topic is in the prompt.
+- Hook: `hook_snippet_chars` quotes the paragraph of each note that best matches the prompt.
+- Hook: `hook_skip_indexed` and `hook_min_words` make the index skip and the short-prompt
+  skip configurable.
+
+### Changed
+- A top-`k` note that both rankings agree on (shared word, cosine at least
+  `min_similarity`) no longer needs to be within `relative_margin` of the best cosine,
+  unless a skipped note ranks above it.
+- Acknowledgements are matched without Turkish letters ("teşekkürler", "sağol"), and
+  "devam", "hadi", "yap", "et" count as acknowledgements.
+
+### Compatibility
+- Existing configs work unchanged; all new keys are optional.
+
 ## [0.3.0] - 2026-12-02
 
 ### Added

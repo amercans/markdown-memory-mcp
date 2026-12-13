@@ -10,7 +10,7 @@ from .bm25 import BM25
 from .config import Config
 from .embed import Embedder, EmbedderFactory, EmbedUnavailable
 from .store import Store
-from .text import tokenize
+from .text import ascii_stems, name_stems, tokenize
 from .vault import Note, Vault, load_vault
 
 if TYPE_CHECKING:
@@ -26,6 +26,7 @@ class Hit:
     rrf: float
     cosine: float | None
     bm25: float
+    name_match: float = 0.0  # share of the file name's topic words found in the query
 
     def to_dict(self) -> dict:
         return {
@@ -35,6 +36,7 @@ class Hit:
             "rrf": round(self.rrf, 6),
             "cosine": None if self.cosine is None else round(self.cosine, 4),
             "bm25": round(self.bm25, 4),
+            "name_match": round(self.name_match, 4),
         }
 
 
@@ -92,12 +94,26 @@ class Corpus:
                     cosines[i] = float(np.dot(vec, q))
         semantic = sorted(cosines, key=lambda i: -cosines[i])
 
-        fused = rrf_fuse([semantic, lexical])
+        # A third ranking: notes whose file name is covered by the query. File names are
+        # chosen by hand and say what a note is about, so a full match is a strong signal.
+        q_stems = ascii_stems(query)
+        names: dict[int, float] = {}
+        for i in allowed:
+            topic = name_stems(notes[i].stem)
+            if topic:
+                share = len(topic & q_stems) / len(topic)
+                if share >= 0.5:
+                    names[i] = share
+        by_name = sorted(names, key=lambda i: (-names[i], -scores[i]))
+
+        fused = rrf_fuse([semantic, lexical, by_name])
         order = sorted(
             fused,
             key=lambda i: (-fused[i], -cosines.get(i, -1.0), -scores[i], notes[i].rel),
         )
-        hits = [Hit(notes[i], fused[i], cosines.get(i), scores[i]) for i in order]
+        hits = [
+            Hit(notes[i], fused[i], cosines.get(i), scores[i], names.get(i, 0.0)) for i in order
+        ]
         return hits if k is None else hits[:k]
 
 

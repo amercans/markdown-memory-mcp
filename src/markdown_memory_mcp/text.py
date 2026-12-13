@@ -36,3 +36,42 @@ def stem(token: str) -> str:
 def tokenize(text: str) -> list[str]:
     """Stemmed tokens of length >= 2, in order and with repeats."""
     return [stem(w) for w in words(text) if len(w) >= 2]
+
+
+# Note file names are usually written without Turkish letters ("isler" for "işler"), so name
+# matching compares ASCII-folded stems on both sides.
+_ASCII = str.maketrans(
+    {"ş": "s", "ç": "c", "ğ": "g", "ö": "o", "ü": "u", "â": "a", "î": "i", "û": "u"}
+)
+
+# Words that say what kind of note it is rather than what it is about.
+GENERIC_NAME_WORDS = frozenset(
+    [
+        "proje",
+        "project",
+        "notes",
+        "note",
+        "notlar",
+        "referans",
+        "reference",
+        "ref",
+        "feedback",
+        "plan",
+    ]
+)
+
+
+def ascii_fold(word: str) -> str:
+    """``fold`` plus Turkish letters mapped to ASCII, for comparing with hand-typed lists."""
+    return fold(word).translate(_ASCII)
+
+
+def ascii_stems(text: str) -> set[str]:
+    """ASCII-folded prefix stems of the words in ``text`` (length >= 2)."""
+    return {stem(w.translate(_ASCII)) for w in words(text) if len(w) >= 2}
+
+
+def name_stems(file_stem: str) -> set[str]:
+    """Topic stems of a note's file name, without generic words such as "proje"."""
+    generic = {stem(w) for w in GENERIC_NAME_WORDS}
+    return {s for s in ascii_stems(file_stem.replace("-", " ")) if s not in generic}

@@ -19,7 +19,7 @@ from .config import Config, load_config
 from .embed import EmbedderFactory, default_factory
 from .search import build_corpus
 from .store import Store, atomic_write, cache_root, private_dir
-from .text import fold, words
+from .text import ascii_fold, tokenize, words
 from .vault import Resolver, is_excluded
 
 MIN_WORDS = 3
@@ -34,14 +34,14 @@ _ACK_WORDS = frozenset(
     ok okay k yes yep yeah no nope thanks thank you thx ty great good nice cool perfect sure
     fine right sounds looks lgtm go ahead continue proceed do it please done got it
     a lot much very so that works worked all
-    evet hayir tamam peki tesekkurler sagol olur
+    evet hayir tamam peki tesekkurler sagol olur devam hadi yap et
     """.split()  # noqa: SIM905 - a word list reads better as prose
 )
 
 
 def is_acknowledgement(prompt: str) -> bool:
     tokens = words(prompt)
-    return bool(tokens) and len(tokens) <= 6 and all(fold(t) in _ACK_WORDS for t in tokens)
+    return bool(tokens) and len(tokens) <= 6 and all(ascii_fold(t) in _ACK_WORDS for t in tokens)
 
 
 # Messages the harness writes into the prompt slot, not the user: background task results,
@@ -53,14 +53,36 @@ SYSTEM_PREFIXES = (
 )
 
 
-def should_skip(prompt: str) -> bool:
+def should_skip(prompt: str, min_words: int = MIN_WORDS) -> bool:
     stripped = prompt.strip()
     return (
-        stripped.startswith("/")
+        not stripped
+        or stripped.startswith("/")
         or stripped.startswith(SYSTEM_PREFIXES)
-        or len(words(stripped)) < MIN_WORDS
+        or len(words(stripped)) < min_words
         or is_acknowledgement(stripped)
     )
+
+
+def snippet(body: str, query: str, limit: int) -> str:
+    """The paragraph of ``body`` that shares the most words with ``query``, cut to ``limit``.
+
+    Empty when no paragraph shares a word: the description already says what the note is.
+    """
+    if limit <= 0:
+        return ""
+    wanted = set(tokenize(query))
+    best, best_score = "", 0
+    for block in body.split("\n\n"):
+        text = " ".join(line.strip() for line in block.splitlines() if line.strip())
+        if not text or (text.startswith("#") and len(text) < 80):
+            continue
+        score = len(wanted & set(tokenize(text)))
+        if score > best_score:
+            best, best_score = text, score
+    if len(best) > limit:
+        best = best[: limit - 1].rstrip() + "\u2026"
+    return best
 
 
 def _session_file(store: Store, session_id: str) -> Path:
@@ -92,7 +114,7 @@ def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str
     if not isinstance(payload, dict):
         return None
     prompt = payload.get("prompt")
-    if not isinstance(prompt, str) or should_skip(prompt):
+    if not isinstance(prompt, str) or should_skip(prompt, cfg.hook_min_words):
         return None
     session_id = payload.get("session_id")
 
@@ -103,13 +125,16 @@ def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str
     if corpus is None:
         return None
 
-    # Notes the index files link to are already in the assistant's context.
-    notes_by_path = {n.path: n for n in corpus.notes}
-    exclude = {
-        notes_by_path[target].rel
-        for target, sources in Resolver(corpus.vault).inbound().items()
-        if target in notes_by_path and any(src.is_index for src, _ in sources)
-    }
+    # Notes the index files link to: their index line is in the assistant's context, but
+    # not their body. ``hook_skip_indexed = false`` lets them be injected like any other.
+    exclude: set[str] = set()
+    if cfg.hook_skip_indexed:
+        notes_by_path = {n.path: n for n in corpus.notes}
+        exclude = {
+            notes_by_path[target].rel
+            for target, sources in Resolver(corpus.vault).inbound().items()
+            if target in notes_by_path and any(src.is_index for src, _ in sources)
+        }
     state = _session_file(store, session_id) if isinstance(session_id, str) and session_id else None
     seen = _injected(state) if state else set()
     hidden = {n.rel for n in corpus.notes if is_excluded(n.rel, cfg.hook_exclude)}
@@ -123,10 +148,22 @@ def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str
     if cosines:
         floor = max(floor, max(cosines) - cfg.relative_margin)
     chosen = []
-    for hit in hits:
+    outranked = False  # a skipped note ranks higher: the runners-up must clear the margin
+    for rank, hit in enumerate(hits):
         if hit.note.rel in skip:
+            outranked = True
             continue
-        if hit.cosine is None:
+        if cfg.hook_name_match and hit.name_match >= 1.0:
+            pass  # the query names the note's whole topic: keep it whatever the cosine says
+        elif (
+            rank < cfg.k
+            and not outranked
+            and hit.bm25 > 0
+            and hit.cosine is not None
+            and hit.cosine >= cfg.min_similarity
+        ):
+            pass  # a top-ranked note both rankings agree on needs no margin to the best cosine
+        elif hit.cosine is None:
             # No vector for this note. Lexical matches count only when there are no embeddings.
             if corpus.hybrid or hit.bm25 <= 0:
                 continue
@@ -148,6 +185,9 @@ def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str
         note = hit.note
         desc = f" \u2014 {note.description}" if note.description else ""
         line = f"- {note.label}{desc} ({note.path})"
+        quote = snippet(note.body, prompt, cfg.hook_snippet_chars)
+        if quote:
+            line += f"\n  > {quote}"
         if size + 1 + len(line) > MAX_CONTEXT_CHARS:
             break
         lines.append(line)

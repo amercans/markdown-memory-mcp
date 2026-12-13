@@ -119,13 +119,58 @@ def test_threshold_filters_weak_matches(indexed, vault_dir):
 def test_hybrid_mode_requires_a_vector(indexed, vault_dir):
     write_note(
         vault_dir,
-        "quokka-habitat.md",
-        "---\nname: quokka-habitat\ndescription: d\n---\nquokka habitat",
+        "marsupial-field-log.md",
+        "---\nname: marsupial-field-log\ndescription: d\n---\nquokka habitat",
     )
     # With the update budget at zero the new note stays unindexed and must not be injected.
     (vault_dir / ".markdown-memory.toml").write_text("min_similarity = 0.0\nhook_max_updates = 0\n")
     out = call(load_config(str(vault_dir)), "tell me about the quokka habitat please")
+    assert out is None or "marsupial-field-log" not in context(out)
+
+
+def test_a_full_file_name_match_is_kept_even_without_a_vector(indexed, vault_dir):
+    write_note(
+        vault_dir,
+        "quokka-habitat.md",
+        "---\nname: quokka-habitat\ndescription: d\n---\nquokka habitat",
+    )
+    (vault_dir / ".markdown-memory.toml").write_text("min_similarity = 0.0\nhook_max_updates = 0\n")
+    out = call(load_config(str(vault_dir)), "tell me about the quokka habitat please")
+    assert "quokka-habitat" in context(out)
+    (vault_dir / ".markdown-memory.toml").write_text(
+        "min_similarity = 0.0\nhook_max_updates = 0\nhook_name_match = false\n"
+    )
+    out = call(load_config(str(vault_dir)), "tell me about the quokka habitat please", session="n")
     assert out is None or "quokka-habitat" not in context(out)
+
+
+def test_indexed_notes_can_be_injected_when_configured(indexed, vault_dir):
+    prompt = "always snapshot the database before running schema migrations"
+    (vault_dir / ".markdown-memory.toml").write_text(
+        "min_similarity = 0.1\nhook_skip_indexed = false\n"
+    )
+    text = context(call(load_config(str(vault_dir)), prompt))
+    assert "/backup-before-migrations.md)" in text
+
+
+def test_min_words_and_meaningless_short_prompts(indexed, vault_dir):
+    assert hook.should_skip("sourdough starter")
+    assert not hook.should_skip("sourdough starter", min_words=1)
+    assert hook.should_skip("tamam devam", min_words=1)
+    assert hook.should_skip("   ", min_words=1)
+
+
+def test_snippet_quotes_the_best_matching_paragraph(indexed, vault_dir):
+    body = "# Title\n\nIntro about nothing.\n\nFeed the starter twice a day with rye flour.\n"
+    assert hook.snippet(body, "how often to feed the starter", 200).startswith("Feed the starter")
+    assert hook.snippet(body, "unrelated words here", 200) == ""
+    assert hook.snippet(body, "feed the starter", 0) == ""
+    assert hook.snippet(body, "feed the starter", 10).endswith("\u2026")
+    (vault_dir / ".markdown-memory.toml").write_text(
+        "min_similarity = 0.1\nhook_snippet_chars = 120\n"
+    )
+    text = context(call(load_config(str(vault_dir))))
+    assert "\n  > " in text
 
 
 def test_small_changes_are_indexed_on_the_fly(indexed, vault_dir):

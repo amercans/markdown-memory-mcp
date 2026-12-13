@@ -74,7 +74,7 @@ def test_search_json_and_k(vault_dir, fake_model, capsys):
     cli.main(["search", "sourdough", "-k", "2", "--json", "--vault", str(vault_dir)])
     hits = json.loads(capsys.readouterr().out)
     assert len(hits) == 2
-    assert set(hits[0]) == {"name", "path", "description", "rrf", "cosine", "bm25"}
+    assert set(hits[0]) == {"name", "path", "description", "rrf", "cosine", "bm25", "name_match"}
     assert hits[0]["cosine"] is not None
 
 

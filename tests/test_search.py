@@ -48,7 +48,15 @@ def test_hybrid_returns_score_breakdown(cfg, embedder):
     hit = corpus.search("how often should I feed the sourdough starter", k=1)[0]
     assert hit.note.stem == "sourdough-starter-feeding"
     assert hit.cosine is not None and hit.bm25 > 0 and hit.rrf > 0
-    assert set(hit.to_dict()) == {"name", "path", "description", "rrf", "cosine", "bm25"}
+    assert set(hit.to_dict()) == {
+        "name",
+        "path",
+        "description",
+        "rrf",
+        "cosine",
+        "bm25",
+        "name_match",
+    }
 
 
 def test_semantic_ranking_contributes_when_no_word_matches(cfg, embedder):
