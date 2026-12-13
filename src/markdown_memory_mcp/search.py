@@ -10,7 +10,7 @@ from .bm25 import BM25
 from .config import Config
 from .embed import Embedder, EmbedderFactory, EmbedUnavailable
 from .store import Store
-from .text import ascii_stems, name_stems, tokenize
+from .text import ascii_words, covers, name_words, tokenize
 from .vault import Note, Vault, load_vault
 
 if TYPE_CHECKING:
@@ -96,12 +96,13 @@ class Corpus:
 
         # A third ranking: notes whose file name is covered by the query. File names are
         # chosen by hand and say what a note is about, so a full match is a strong signal.
-        q_stems = ascii_stems(query)
+        q_words = ascii_words(query)
         names: dict[int, float] = {}
         for i in allowed:
-            topic = name_stems(notes[i].stem)
+            topic = name_words(notes[i].stem)
             if topic:
-                share = len(topic & q_stems) / len(topic)
+                single = len(topic) == 1
+                share = sum(covers(t, q_words, single) for t in topic) / len(topic)
                 if share >= 0.5:
                     names[i] = share
         by_name = sorted(names, key=lambda i: (-names[i], -scores[i]))

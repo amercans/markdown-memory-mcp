@@ -19,7 +19,7 @@ from .config import Config, load_config
 from .embed import EmbedderFactory, default_factory
 from .search import build_corpus
 from .store import Store, atomic_write, cache_root, private_dir
-from .text import ascii_fold, tokenize, words
+from .text import ascii_fold, content_stems, words
 from .vault import Resolver, is_excluded
 
 MIN_WORDS = 3
@@ -71,13 +71,13 @@ def snippet(body: str, query: str, limit: int) -> str:
     """
     if limit <= 0:
         return ""
-    wanted = set(tokenize(query))
+    wanted = content_stems(query)
     best, best_score = "", 0
-    for block in body.split("\n\n"):
+    for block in body.replace("\r\n", "\n").split("\n\n"):
         text = " ".join(line.strip() for line in block.splitlines() if line.strip())
         if not text or (text.startswith("#") and len(text) < 80):
             continue
-        score = len(wanted & set(tokenize(text)))
+        score = len(wanted & content_stems(text))
         if score > best_score:
             best, best_score = text, score
     if len(best) > limit:

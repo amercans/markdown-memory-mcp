@@ -9,10 +9,12 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [0.4.0] - 2026-12-14
 
 ### Added
-- Ranking: a third list for notes whose file name the query covers (ASCII-folded stems,
-  generic words such as "project" ignored). `search` results carry `name_match`.
+- Ranking: a third list for notes whose file name the query covers (ASCII-folded words;
+  generic words, numbers, dates and hashes ignored; one-word names must match exactly).
+  `search` results carry `name_match`.
 - Hook: `hook_name_match` keeps a note whose whole file-name topic is in the prompt.
-- Hook: `hook_snippet_chars` quotes the paragraph of each note that best matches the prompt.
+- Hook: `hook_snippet_chars` quotes the paragraph of each note that best matches the prompt
+  (stop words ignored, CRLF notes supported). Off by default: it sends note bodies to the model.
 - Hook: `hook_skip_indexed` and `hook_min_words` make the index skip and the short-prompt
   skip configurable.
 

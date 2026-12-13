@@ -44,7 +44,8 @@ _ASCII = str.maketrans(
     {"ş": "s", "ç": "c", "ğ": "g", "ö": "o", "ü": "u", "â": "a", "î": "i", "û": "u"}
 )
 
-# Words that say what kind of note it is rather than what it is about.
+# Words that say what kind of note it is rather than what it is about, and names of files
+# that every vault has.
 GENERIC_NAME_WORDS = frozenset(
     [
         "proje",
@@ -57,6 +58,48 @@ GENERIC_NAME_WORDS = frozenset(
         "ref",
         "feedback",
         "plan",
+        "index",
+        "memory",
+        "log",
+        "schema",
+        "readme",
+    ]
+)
+
+# Function words that do not make two paragraphs about the same thing.
+STOP_WORDS = frozenset(
+    [
+        "the",
+        "and",
+        "for",
+        "with",
+        "that",
+        "this",
+        "from",
+        "what",
+        "how",
+        "are",
+        "was",
+        "were",
+        "have",
+        "has",
+        "not",
+        "but",
+        "you",
+        "your",
+        "can",
+        "ve",
+        "ile",
+        "icin",
+        "gibi",
+        "daha",
+        "olan",
+        "ama",
+        "veya",
+        "cok",
+        "bir",
+        "bu",
+        "su",
     ]
 )
 
@@ -66,12 +109,29 @@ def ascii_fold(word: str) -> str:
     return fold(word).translate(_ASCII)
 
 
-def ascii_stems(text: str) -> set[str]:
-    """ASCII-folded prefix stems of the words in ``text`` (length >= 2)."""
-    return {stem(w.translate(_ASCII)) for w in words(text) if len(w) >= 2}
+def ascii_words(text: str) -> set[str]:
+    """ASCII-folded words of ``text`` (length >= 2)."""
+    return {w.translate(_ASCII) for w in words(text) if len(w) >= 2}
 
 
-def name_stems(file_stem: str) -> set[str]:
-    """Topic stems of a note's file name, without generic words such as "proje"."""
-    generic = {stem(w) for w in GENERIC_NAME_WORDS}
-    return {s for s in ascii_stems(file_stem.replace("-", " ")) if s not in generic}
+def name_words(file_stem: str) -> set[str]:
+    """Topic words of a note's file name: no generic words, numbers, dates or hashes."""
+    return {
+        w
+        for w in ascii_words(file_stem.replace("-", " "))
+        if w not in GENERIC_NAME_WORDS and not any(c.isdigit() for c in w)
+    }
+
+
+def covers(topic: str, query_words: set[str], single: bool) -> bool:
+    """Whether the query names ``topic``: the same word, or for a name of several words
+    also an inflected form ("uygulamasi" for "uygulama"). A one-word name must match
+    exactly, so that "temizle" does not pick ``temizdeniz.md``."""
+    if topic in query_words:
+        return True
+    return not single and len(topic) >= 4 and any(q.startswith(topic) for q in query_words)
+
+
+def content_stems(text: str) -> set[str]:
+    """Stems of the words that carry meaning: no stop words, at least three letters."""
+    return {stem(w) for w in words(text) if len(w) >= 3 and ascii_fold(w) not in STOP_WORDS}

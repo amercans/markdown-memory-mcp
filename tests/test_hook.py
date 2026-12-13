@@ -384,3 +384,84 @@ def test_hook_exclude_keeps_notes_out_of_the_hook_only(indexed, vault_dir):
 
     corpus = build_corpus(cfg, lambda: HashingEmbedder())
     assert any(h.note.rel == "sourdough-starter-feeding.md" for h in corpus.search(PROMPT, k=5))
+
+
+# --- name matching and quotes (0.4.0 review)
+
+
+def test_name_matching_rules():
+    from markdown_memory_mcp.text import covers, name_words
+
+    assert name_words("2026-12-12-ops-b3108535") == {"ops"}  # dates and hashes dropped
+    assert name_words("acme-proje") == {"acme"}
+    assert name_words("MEMORY") == set() and name_words("log") == set()
+    # A one-word name must be named exactly: "cleanup" must not pick cleanroom-notes.md.
+    assert not covers("cleanroom", {"cleanup"}, single=True)
+    assert covers("cleanroom", {"cleanroom"}, single=True)
+    # Several words: inflected forms count.
+    assert covers("uygulama", {"uygulamasi"}, single=False)
+    assert not covers("uygulama", {"uygulamasi"}, single=True)
+
+
+def test_turkish_letters_match_ascii_file_names(vault_dir):
+    write_note(
+        vault_dir,
+        "acme-kalan-isler.md",
+        "---\nname: acme-kalan-isler\ndescription: d\n---\nyapilacaklar",
+    )
+    (vault_dir / ".markdown-memory.toml").write_text(
+        "min_similarity = 0.99\nhook_max_updates = 0\n"
+    )
+    cfg = load_config(str(vault_dir))
+    Store(cfg.vault, cfg.model).update(load_vault(cfg).notes, HashingEmbedder())
+    assert "acme-kalan-isler" in context(call(cfg, "acme projesinde kalan işler neler"))
+    out = call(cfg, "kalan zaman ne kadar", session="b")
+    assert out is None or "acme-kalan-isler" not in context(out)
+
+
+def test_a_one_word_name_is_not_picked_by_a_longer_word(vault_dir):
+    write_note(
+        vault_dir,
+        "cleanroom.md",
+        "---\nname: cleanroom\ndescription: d\n---\nlab hygiene",
+    )
+    (vault_dir / ".markdown-memory.toml").write_text(
+        "min_similarity = 0.99\nhook_max_updates = 0\n"
+    )
+    cfg = load_config(str(vault_dir))
+    Store(cfg.vault, cfg.model).update(load_vault(cfg).notes, HashingEmbedder())
+    out = call(cfg, "cleanup the temp files please")
+    assert out is None or "cleanroom" not in context(out)
+
+
+def test_margin_exemption_is_off_when_a_skipped_note_ranks_higher(indexed):
+    prompt = "cache control headers for static assets served by nginx"
+    first = call(indexed, prompt)  # nginx note listed in MEMORY.md: skipped, nothing else
+    assert first is None
+
+
+def test_snippet_ignores_stop_words_and_handles_crlf():
+    body = "Intro the thing.\r\n\r\nFeed rye flour daily.\r\n"
+    assert hook.snippet(body, "what is the best rye", 200) == "Feed rye flour daily."
+    assert hook.snippet(body, "what is the", 200) == ""
+
+
+def test_quotes_stay_within_the_context_budget(vault_dir):
+    for i in range(20):
+        write_note(
+            vault_dir,
+            f"long-{i}.md",
+            f"---\nname: long-{i}\ndescription: d\n---\n{'sourdough starter ' * 200}\n",
+        )
+    (vault_dir / ".markdown-memory.toml").write_text(
+        "min_similarity = -1.0\nrelative_margin = 2.0\nstrong_similarity = -1.0\nk = 50\n"
+        "hook_snippet_chars = 2000\n"
+    )
+    cfg = load_config(str(vault_dir))
+    Store(cfg.vault, cfg.model).update(load_vault(cfg).notes, HashingEmbedder())
+    assert len(context(call(cfg, "sourdough starter feeding schedule"))) <= hook.MAX_CONTEXT_CHARS
+
+
+def test_turkish_acknowledgements_are_skipped():
+    assert hook.should_skip("teşekkürler", min_words=1)
+    assert hook.should_skip("sağol devam", min_words=1)
