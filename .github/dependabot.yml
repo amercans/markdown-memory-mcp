@@ -4,10 +4,16 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: uv
     directory: /
     schedule:
       interval: monthly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     ignore:
       # mcp 2.x removed mcp.server.fastmcp; moving to it is a code change, not a version bump.
       - dependency-name: mcp
