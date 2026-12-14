@@ -6,6 +6,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- "site" and "website" are generic file-name words, like "project": "acme sitesi" no longer
+  lifts every `*-site-*` note above `acme-…`.
+
 ## [0.6.0] - 2026-12-14
 
 ### Added

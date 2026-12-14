@@ -50,6 +50,8 @@ GENERIC_NAME_WORDS = frozenset(
     [
         "proje",
         "project",
+        "site",
+        "website",
         "notes",
         "note",
         "notlar",

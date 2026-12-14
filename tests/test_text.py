@@ -32,3 +32,9 @@ def test_turkish_inflections_share_a_stem():
 def test_empty_and_punctuation_only():
     assert tokenize("") == []
     assert tokenize("-- !! ??") == []
+
+
+def test_site_is_a_generic_name_word():
+    from markdown_memory_mcp.text import name_words
+
+    assert name_words("acme-site-proje") == {"acme"}
