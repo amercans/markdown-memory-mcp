@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import os
@@ -555,3 +556,43 @@ def test_a_supersedes_cycle_retires_neither(vault_dir, embedder):
     from markdown_memory_mcp.vault import Resolver
 
     assert Resolver(load_vault(cfg)).superseded() == {}
+
+
+# --- context carry
+
+
+def _transcript(tmp_path, *user_texts):
+    path = tmp_path / "t.jsonl"
+    lines = []
+    for text in user_texts:
+        lines.append(json.dumps({"type": "user", "message": {"role": "user", "content": text}}))
+        lines.append(
+            json.dumps(
+                {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}
+            )
+        )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def test_previous_prompt_skips_system_text_and_the_current_prompt(tmp_path):
+    t = _transcript(tmp_path, "sourdough starter feeding", "<system-reminder>x", "do that again")
+    assert hook.previous_prompt(t, "do that again") == "sourdough starter feeding"
+    assert hook.previous_prompt(str(tmp_path / "missing.jsonl"), "x") is None
+
+
+def test_a_pointing_follow_up_finds_the_previous_topic(indexed, tmp_path, vault_dir):
+    (vault_dir / ".markdown-memory.toml").write_text(
+        "min_similarity = 0.1\nhook_min_words = 1\nhook_skip_indexed = false\n"
+    )
+    cfg = load_config(str(vault_dir))
+    t = _transcript(tmp_path, "how do I keep the sourdough starter alive")
+    out = call(cfg, prompt="what else was there about that", transcript_path=t)
+    assert out is not None and "sourdough-starter-feeding" in context(out)
+    off = call(
+        dataclasses.replace(cfg, hook_context_carry=False),
+        prompt="what else was there about that",
+        session="s2",
+        transcript_path=t,
+    )
+    assert off is None or "sourdough-starter-feeding" not in context(off)

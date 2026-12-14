@@ -92,7 +92,8 @@ class Corpus:
         if self.hybrid and self.embedder is not None:
             import numpy as np  # only the embedding path needs it, so the core install works
 
-            q = self.embedder.embed([query[:QUERY_CHARS]])[0]
+            embed_query = getattr(self.embedder, "embed_query", self.embedder.embed)
+            q = embed_query([query[:QUERY_CHARS]])[0]
             for i in allowed:
                 vec = self.vectors.get(notes[i].rel)
                 if vec is not None:
@@ -156,6 +157,6 @@ def build_corpus(
     if changes.count and (max_updates is None or changes.count <= max_updates):
         store.update(vault.notes, embedder)
     corpus.embedder = embedder
-    corpus.vectors = store.vectors_for(vault.notes)
-    corpus.stale = len(vault.notes) - len(corpus.vectors)
+    corpus.vectors = store.vectors_for(vault.notes, allow_stale=True)
+    corpus.stale = len(vault.notes) - len(store.vectors_for(vault.notes))
     return corpus

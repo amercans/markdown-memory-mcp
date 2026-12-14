@@ -19,7 +19,7 @@ from .config import Config, load_config
 from .embed import EmbedderFactory, default_factory
 from .search import build_corpus
 from .store import Store, atomic_write, cache_root, private_dir
-from .text import ascii_fold, content_stems, topic_words, words
+from .text import ascii_fold, content_stems, leans_on_context, topic_words, words
 from .vault import Resolver, is_excluded
 
 MIN_WORDS = 3
@@ -110,12 +110,67 @@ def _remember(path: Path, injected: set[str]) -> None:
             continue
 
 
+TRANSCRIPT_TAIL_BYTES = 256 * 1024
+PREVIOUS_CHARS = 600
+
+
+def _text_of(message: object) -> str:
+    """The typed text of a transcript message: a string, or its text blocks joined."""
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = [
+            b.get("text", "")
+            for b in content
+            if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str)
+        ]
+        return "\n".join(parts)
+    return ""
+
+
+def previous_prompt(transcript_path: object, current: str) -> str | None:
+    """The user's last typed message before ``current``, read from the end of the transcript."""
+    if not isinstance(transcript_path, str) or not transcript_path:
+        return None
+    try:
+        with open(transcript_path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - TRANSCRIPT_TAIL_BYTES))
+            tail = fh.read().decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    current = current.strip()
+    for line in reversed(tail.splitlines()):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict) or entry.get("type") != "user":
+            continue
+        text = _text_of(entry.get("message")).strip()
+        if not text or text == current or text.startswith(("<", "/", *SYSTEM_PREFIXES)):
+            continue
+        return text[:PREVIOUS_CHARS]
+    return None
+
+
 def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str | None:
     """The JSON to print for this prompt, or ``None`` when nothing should be injected."""
     if not isinstance(payload, dict):
         return None
     prompt = payload.get("prompt")
-    if not isinstance(prompt, str) or should_skip(prompt, cfg.hook_min_words, cfg.hook_topic_gate):
+    if not isinstance(prompt, str):
+        return None
+    # A short prompt that points back ("ona ek olarak neler vardi?") is read together with the
+    # previous message, so it finds that topic's notes instead of whatever "ona" resembles.
+    query = prompt
+    if cfg.hook_context_carry and leans_on_context(prompt) and not prompt.strip().startswith("/"):
+        before = previous_prompt(payload.get("transcript_path"), prompt)
+        if before:
+            query = f"{prompt}\n{before}"
+    if should_skip(query, cfg.hook_min_words, cfg.hook_topic_gate):
         return None
     session_id = payload.get("session_id")
 
@@ -145,8 +200,8 @@ def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str
 
     # Rank over every note, so that a strong match that is skipped (already in context)
     # still sets the bar: weaker notes must be close to it, or nothing is injected.
-    lexical = " ".join(topic_words(prompt)) if cfg.hook_topic_gate else None
-    hits = corpus.search(prompt, k=None, lexical_query=lexical)
+    lexical = " ".join(topic_words(query)) if cfg.hook_topic_gate else None
+    hits = corpus.search(query, k=None, lexical_query=lexical)
     hits = [h for h in hits if h.note.rel not in retired]
     cosines = [h.cosine for h in hits if h.cosine is not None]
     floor = cfg.min_similarity
@@ -190,7 +245,7 @@ def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str
         note = hit.note
         desc = f" \u2014 {note.description}" if note.description else ""
         line = f"- {note.label}{desc} ({note.path})"
-        quote = snippet(note.body, prompt, cfg.hook_snippet_chars)
+        quote = snippet(note.body, query, cfg.hook_snippet_chars)
         if quote:
             line += f"\n  > {quote}"
         if size + 1 + len(line) > MAX_CONTEXT_CHARS:

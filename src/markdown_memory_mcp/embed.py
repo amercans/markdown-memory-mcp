@@ -86,11 +86,20 @@ class FastEmbedder:
             raise EmbedUnavailable(f"cannot load model {model!r}: {exc}") from exc
 
     def embed(self, texts: list[str]) -> np.ndarray:
+        """Document vectors. Models that want a document prompt (E5, EmbeddingGemma) get it."""
         import numpy as np
 
         if not texts:
             return np.zeros((0, 0), dtype=np.float32)
-        return l2_normalise(np.vstack(list(self._model.embed(texts))))
+        return l2_normalise(np.vstack(list(self._model.passage_embed(texts))))
+
+    def embed_query(self, texts: list[str]) -> np.ndarray:
+        """Query vectors, with the model's query prompt where it has one."""
+        import numpy as np
+
+        if not texts:
+            return np.zeros((0, 0), dtype=np.float32)
+        return l2_normalise(np.vstack(list(self._model.query_embed(texts))))
 
 
 def default_factory(model: str, cache_root: Path, *, local_only: bool) -> EmbedderFactory | None:

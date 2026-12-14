@@ -6,7 +6,21 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-14
+
+### Added
+- Hook: `hook_context_carry` (on by default). A short prompt that points back ("ona ek olarak
+  neler vardı?", "do the same there") is searched together with the user's previous message,
+  read from the end of the transcript. Measured on follow-ups to a 48-question blind set: the
+  expected note came back for 37/48 instead of 0/48, and unrelated-only injections fell
+  from 32/48 to 11/48.
+- Embedders may offer `embed_query`; the fastembed backend uses the model's query and passage
+  prompts (`query_embed` / `passage_embed`), which models such as EmbeddingGemma and E5 need.
+  Models without prompts give the same vectors as before.
+
 ### Changed
+- A note edited since the last index keeps its old vector for search and the hook until it is
+  re-embedded, instead of dropping out of semantic ranking.
 - "site" and "website" are generic file-name words, like "project": "acme sitesi" no longer
   lifts every `*-site-*` note above `acme-…`.
 

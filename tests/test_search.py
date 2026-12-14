@@ -94,3 +94,13 @@ def test_stale_notes_are_ranked_lexically_only(cfg, embedder, vault_dir):
     assert hit.cosine is None and hit.bm25 > 0
     fresh = build_corpus(cfg, lambda: embedder, max_updates=5)
     assert fresh.stale == 0
+
+
+def test_an_edited_note_keeps_its_old_vector_until_reindexed(cfg, embedder, vault_dir):
+    indexed(cfg, embedder)
+    path = vault_dir / "sourdough-starter-feeding.md"
+    path.write_text(path.read_text(encoding="utf-8") + "\nOne more line.\n", encoding="utf-8")
+    corpus = build_corpus(cfg, lambda: embedder, max_updates=0)
+    assert corpus.stale == 1
+    hit = next(h for h in corpus.search("sourdough starter", k=None) if h.note.stem == path.stem)
+    assert hit.cosine is not None

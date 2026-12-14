@@ -155,8 +155,14 @@ class Store:
         current = {n.rel for n in notes}
         return Changes(added, modified, sorted(set(entries) - current))
 
-    def vectors_for(self, notes: list[Note] | tuple[Note, ...]) -> dict[str, np.ndarray]:
-        """Vectors of the notes whose stored hash still matches the file."""
+    def vectors_for(
+        self, notes: list[Note] | tuple[Note, ...], *, allow_stale: bool = False
+    ) -> dict[str, np.ndarray]:
+        """Vectors of the notes whose stored hash still matches the file.
+
+        With ``allow_stale`` a note edited since it was indexed keeps its old vector, so it
+        stays findable until the next update instead of dropping out of semantic search.
+        """
         stored = self._read()
         if stored is None:
             return {}
@@ -164,7 +170,7 @@ class Store:
         return {
             n.rel: vectors[entries[n.rel]["row"]]
             for n in notes
-            if n.rel in entries and entries[n.rel]["sha256"] == n.sha256
+            if n.rel in entries and (allow_stale or entries[n.rel]["sha256"] == n.sha256)
         }
 
     def update(

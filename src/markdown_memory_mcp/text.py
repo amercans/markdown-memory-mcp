@@ -132,6 +132,26 @@ CHAT_WORDS = frozenset(
 )
 
 
+# Words that point back at something said earlier ("ona ek olarak", "orada ne kalmisti",
+# "do the same there"). A short prompt with one of them leans on the previous message.
+ANAPHORA_WORDS = frozenset(
+    """
+    o ona onu onun onda ondan onlar onlari onlarin bu buna bunu bunun bunda bundan bunlar
+    bunlari su suna sunu sunun sunda sunlar orasi orada orda oraya oradan oradaki burasi
+    burada burda buradaki ayni aynisi diger oteki onceki yukaridaki demin
+    it its that this those these there same other previous above
+    """.split()  # noqa: SIM905 - a word list reads better as prose
+)
+
+
+def leans_on_context(text: str, max_words: int = 8) -> bool:
+    """A short prompt that points back at the conversation ("ona ek olarak neler vardi?")."""
+    tokens = words(text)
+    return 0 < len(tokens) <= max_words and any(
+        t.translate(_ASCII) in ANAPHORA_WORDS for t in tokens
+    )
+
+
 def topic_words(text: str) -> list[str]:
     """Words of ``text`` that can name a topic: no stop words or chat words, two letters or more."""
     out = []
