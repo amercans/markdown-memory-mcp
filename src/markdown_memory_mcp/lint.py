@@ -1,4 +1,4 @@
-"""Vault checks VR001-VR010. Read-only."""
+"""Vault checks VR001-VR011. Read-only."""
 
 from __future__ import annotations
 
@@ -52,6 +52,19 @@ def lint(cfg: Config, vault: Vault, vectors: dict[str, np.ndarray] | None = None
 
     def add(code: str, level: str, note: Note, line: int | None, message: str) -> None:
         findings.append(Finding(code, level, note.rel, line, message))
+
+    retired = resolver.superseded()
+    for note in vault.notes:
+        for value in note.supersedes:
+            target = resolver.supersede_target(value)
+            if target is None:
+                add("VR011", "warning", note, 1, f"supersedes unknown note '{value}'")
+            elif target.rel == note.rel:
+                add("VR011", "warning", note, 1, "supersedes itself")
+            elif target.is_index:
+                add("VR011", "warning", note, 1, f"supersedes index file {target.rel}")
+            elif target.rel not in retired:
+                add("VR011", "warning", note, 1, f"supersedes cycle with {target.rel}")
 
     for note in (*vault.notes, *vault.indexes):
         for link in extract_links(note):

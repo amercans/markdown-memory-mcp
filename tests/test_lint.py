@@ -262,3 +262,29 @@ def test_summary_line_uses_singular_and_plural(cfg):
         Finding("VR006", "info", "a.md", None, "x")
     ]
     assert format_human(mixed).endswith("0 errors, 2 warnings, 1 info")
+
+
+def test_vr011_reports_unknown_self_and_cyclic_supersedes(tmp_path):
+    from markdown_memory_mcp.config import load_config
+    from markdown_memory_mcp.lint import lint
+    from markdown_memory_mcp.vault import load_vault
+
+    v = tmp_path / "v"
+    v.mkdir()
+    (v / "MEMORY.md").write_text("# Index\n- [a](a.md)\n- [b](b.md)\n- [c](c.md)\n- [d](d.md)\n")
+
+    def note(name, sup):
+        (v / f"{name}.md").write_text(
+            f"---\nname: {name}\ndescription: note {name}\nsupersedes: {sup}\n---\nbody\n"
+        )
+
+    note("a", "b")
+    note("b", "a")
+    note("c", "c")
+    note("d", "nowhere")
+    cfg = load_config(str(v))
+    msgs = {(f.path, f.message) for f in lint(cfg, load_vault(cfg)) if f.code == "VR011"}
+    assert ("a.md", "supersedes cycle with b.md") in msgs
+    assert ("b.md", "supersedes cycle with a.md") in msgs
+    assert ("c.md", "supersedes itself") in msgs
+    assert ("d.md", "supersedes unknown note 'nowhere'") in msgs

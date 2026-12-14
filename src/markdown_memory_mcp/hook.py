@@ -139,12 +139,15 @@ def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str
     state = _session_file(store, session_id) if isinstance(session_id, str) and session_id else None
     seen = _injected(state) if state else set()
     hidden = {n.rel for n in corpus.notes if is_excluded(n.rel, cfg.hook_exclude)}
+    # A note another note supersedes is retired: it takes no part, not even as the best match.
+    retired = set(Resolver(corpus.vault).superseded())
     skip = exclude | seen | hidden
 
     # Rank over every note, so that a strong match that is skipped (already in context)
     # still sets the bar: weaker notes must be close to it, or nothing is injected.
     lexical = " ".join(topic_words(prompt)) if cfg.hook_topic_gate else None
     hits = corpus.search(prompt, k=None, lexical_query=lexical)
+    hits = [h for h in hits if h.note.rel not in retired]
     cosines = [h.cosine for h in hits if h.cosine is not None]
     floor = cfg.min_similarity
     if cosines:

@@ -6,6 +6,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
+### Added
+- `supersedes` frontmatter field (name, file name or `[[link]]`, or a list). The hook never
+  injects a superseded note; cycles retire neither. `search` and MCP results are unchanged.
+- Lint VR011: `supersedes` naming an unknown note, the note itself, an index file, or a cycle.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added

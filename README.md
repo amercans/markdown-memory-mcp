@@ -13,7 +13,7 @@ It works with Obsidian-style vaults: a folder of notes with YAML frontmatter, `[
 
 - **Recall hook.** A [Claude Code](https://docs.claude.com/en/docs/claude-code) `UserPromptSubmit` hook that adds the notes relevant to each prompt, without the index file having to list them.
 - **Search CLI.** `markdown-memory-mcp search` ranks notes by meaning and by words (BM25 plus embeddings) and shows the score breakdown.
-- **Vault linter.** `markdown-memory-mcp lint` checks links, frontmatter, duplicates, orphans and index size, with rules VR001 to VR010.
+- **Vault linter.** `markdown-memory-mcp lint` checks links, frontmatter, duplicates, orphans and index size, with rules VR001 to VR011.
 - **MCP server.** `markdown-memory-mcp serve` exposes search, read, backlinks and lint to any MCP client, and optionally a write tool.
 
 The files stay the source of truth. markdown-memory-mcp never writes to your vault. The only exception is the MCP `write_note` tool, which exists only if you start the server with `--allow-write`.
@@ -158,6 +158,7 @@ The hook is built never to get in the way of a prompt:
 - With `hook_topic_gate` (on by default) it also prints nothing for a prompt with no topic word: one made only of answers, thanks, fillers, pronouns and conversation verbs ("sounds good, go ahead", "hmm emin değilim", "bekle bir dakika"). The same words are left out of the word and file-name rankings, so a note never matches on "thanks" or "devam" alone; the embedding still sees the whole prompt. The list is English and Turkish, in `text.CHAT_WORDS`.
 - It does nothing until an index exists. It never downloads a model and never builds an index from scratch.
 - It updates the index itself only when at most `hook_max_updates` files changed. If more changed, it uses the index as it is. Run `markdown-memory-mcp index` to catch up.
+- It never injects a retired note: one that another note names in its `supersedes` frontmatter field (a name, a file name or a `[[link]]`, or a list of them). Write the new note, add `supersedes: old-note`, and the old one drops out of the hook without being deleted or moved. A cycle retires neither note; `lint` reports it (VR011). `search` and the MCP server still return retired notes.
 - It skips notes it already injected in the same session and, unless `hook_skip_indexed = false`, notes that an index file links to. Only their index line is in context, not their body, so a vault whose index is a list of one-line pointers usually wants them injected.
 - It applies `min_similarity` and `relative_margin` to the cosine score, and requires a shared word (BM25 above zero) unless the cosine reaches `strong_similarity`. A note ranked in the top `k` that shares a word with the prompt and passes `min_similarity` needs no margin, unless a skipped note ranks above it.
 - File names take part in ranking: a note whose name the prompt covers moves up. If the prompt names every topic word of the file name ("acme" for `acme-project.md`; generic words such as "project" and "notes", numbers, dates and hashes do not count; Turkish letters match their ASCII spelling; a one-word name must match exactly), the note is kept whatever its cosine (`hook_name_match`). Turning `hook_name_match` off removes only that exemption, not the ranking.
@@ -215,6 +216,7 @@ Append `--allow-write` to the arguments to expose `write_note`.
 | VR008 | warning | Near-duplicate notes (cosine at or above `duplicate_similarity`). Needs the embedding index and is skipped without it. |
 | VR009 | warning | A path in backticks does not exist. Paths starting with `~/` are always checked. An absolute path is checked only if its first directory exists on this machine (`/Users`, `/etc`, `/opt`); otherwise it is taken for a URL route and skipped, as are paths with `[`, `*`, `<`, `{`, `…` or `...`, and paths with a `YYYY`, `MM`, `DD` or `XXX` placeholder. |
 | VR010 | warning | An index line is longer than `max_index_line` characters. |
+| VR011 | warning | A `supersedes` value names no note, the note itself, an index file, or forms a cycle. |
 
 ## Configuration
 

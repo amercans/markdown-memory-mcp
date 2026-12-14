@@ -516,3 +516,42 @@ def test_topic_gate_can_be_turned_off(vault_dir, embedder):
     (vault_dir / ".markdown-memory.toml").write_text("hook_topic_gate = false\n")
     cfg = load_config(str(vault_dir))
     assert cfg.hook_topic_gate is False
+
+
+# --- supersedes
+
+
+def _supersede_vault(vault_dir, embedder, old_extra=""):
+    (vault_dir / ".markdown-memory.toml").write_text(
+        "min_similarity = 0.1\nhook_skip_indexed = false\n"
+    )
+    write_note(
+        vault_dir,
+        "kiln-firing-old.md",
+        "---\nname: kiln-firing-old\ndescription: kiln firing schedule for stoneware glaze\n"
+        f"{old_extra}---\nFire the stoneware glaze kiln to cone six over eight hours.\n",
+    )
+    write_note(
+        vault_dir,
+        "kiln-firing.md",
+        "---\nname: kiln-firing\ndescription: kiln firing schedule for stoneware glaze, revised\n"
+        'supersedes: "[[kiln-firing-old]]"\n---\n'
+        "Fire the stoneware glaze kiln to cone six over ten hours with a hold.\n",
+    )
+    cfg = load_config(str(vault_dir))
+    Store(cfg.vault, cfg.model).update(load_vault(cfg).notes, embedder)
+    return cfg
+
+
+def test_a_superseded_note_is_never_injected(vault_dir, embedder):
+    cfg = _supersede_vault(vault_dir, embedder)
+    text = context(call(cfg, prompt="kiln firing schedule stoneware glaze", embedder=embedder))
+    assert "kiln-firing.md)" in text
+    assert "kiln-firing-old" not in text
+
+
+def test_a_supersedes_cycle_retires_neither(vault_dir, embedder):
+    cfg = _supersede_vault(vault_dir, embedder, old_extra="supersedes: kiln-firing\n")
+    from markdown_memory_mcp.vault import Resolver
+
+    assert Resolver(load_vault(cfg)).superseded() == {}

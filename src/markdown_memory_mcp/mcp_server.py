@@ -89,7 +89,7 @@ class VaultTools:
         """Check the vault for broken links, missing frontmatter, duplicate names, orphans and an
         oversized index. Takes no arguments.
 
-        Returns {findings: [{code, level, path, line, message}]}. Codes VR001-VR010.
+        Returns {findings: [{code, level, path, line, message}]}. Codes VR001-VR011.
         """
         vault = load_vault(self.cfg)
         findings = lint(self.cfg, vault, stored_vectors(self.cfg, vault))

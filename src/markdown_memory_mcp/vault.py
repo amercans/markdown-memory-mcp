@@ -74,6 +74,24 @@ class Note:
     def label(self) -> str:
         return self.name or self.stem
 
+    @property
+    def supersedes(self) -> list[str]:
+        """Targets named in the ``supersedes`` field: a name, a file name or a ``[[link]]``."""
+        raw = self.meta.get("supersedes")
+        values = raw if isinstance(raw, list) else [raw]
+        out = []
+        for value in values:
+            text = _scalar_text(value)
+            if not text:
+                continue
+            text = text.strip()
+            if text.startswith("[[") and text.endswith("]]"):
+                text = text[2:-2]
+            text = text.split("|", 1)[0].split("#", 1)[0].strip()
+            if text:
+                out.append(text)
+        return out
+
     def rank_text(self) -> str:
         """Text for BM25: the file name counts twice as a cheap title boost."""
         return "\n".join([self.title, self.title, self.name or "", self.description, self.body])
@@ -329,6 +347,43 @@ class Resolver:
         if "." in leaf and leaf.lower() in self.vault.files:
             return True
         return None
+
+    def supersede_target(self, target: str) -> Note | None:
+        """The note a ``supersedes`` value names, looked up like a wikilink."""
+        leaf = target.replace("\\", "/").rsplit("/", 1)[-1]
+        if leaf.lower().endswith(".md"):
+            leaf = leaf[:-3]
+        return self.lookup(leaf)
+
+    def superseded(self) -> dict[str, Note]:
+        """Retired notes: relative path of each superseded note -> the note that replaces it.
+
+        Notes on a cycle (A supersedes B, B supersedes A) are not retired; lint reports them.
+        """
+        edges: dict[str, set[str]] = {}
+        by_rel = {n.rel: n for n in self.vault.notes}
+        replacer: dict[str, Note] = {}
+        for note in self.vault.notes:
+            for value in note.supersedes:
+                target = self.supersede_target(value)
+                if target is None or target.rel == note.rel or target.rel not in by_rel:
+                    continue
+                edges.setdefault(note.rel, set()).add(target.rel)
+                replacer.setdefault(target.rel, note)
+
+        def reaches(start: str, goal: str) -> bool:
+            stack, seen = [start], set()
+            while stack:
+                cur = stack.pop()
+                if cur == goal:
+                    return True
+                if cur in seen:
+                    continue
+                seen.add(cur)
+                stack.extend(edges.get(cur, ()))
+            return False
+
+        return {rel: src for rel, src in replacer.items() if not reaches(rel, src.rel)}
 
     def inbound(self) -> dict[Path, list[tuple[Note, Link]]]:
         """Resolved links grouped by target note path."""
