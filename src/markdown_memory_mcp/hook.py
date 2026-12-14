@@ -19,7 +19,7 @@ from .config import Config, load_config
 from .embed import EmbedderFactory, default_factory
 from .search import build_corpus
 from .store import Store, atomic_write, cache_root, private_dir
-from .text import ascii_fold, content_stems, words
+from .text import ascii_fold, content_stems, topic_words, words
 from .vault import Resolver, is_excluded
 
 MIN_WORDS = 3
@@ -53,7 +53,7 @@ SYSTEM_PREFIXES = (
 )
 
 
-def should_skip(prompt: str, min_words: int = MIN_WORDS) -> bool:
+def should_skip(prompt: str, min_words: int = MIN_WORDS, topic_gate: bool = False) -> bool:
     stripped = prompt.strip()
     return (
         not stripped
@@ -61,6 +61,7 @@ def should_skip(prompt: str, min_words: int = MIN_WORDS) -> bool:
         or stripped.startswith(SYSTEM_PREFIXES)
         or len(words(stripped)) < min_words
         or is_acknowledgement(stripped)
+        or (topic_gate and not topic_words(stripped))
     )
 
 
@@ -114,7 +115,7 @@ def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str
     if not isinstance(payload, dict):
         return None
     prompt = payload.get("prompt")
-    if not isinstance(prompt, str) or should_skip(prompt, cfg.hook_min_words):
+    if not isinstance(prompt, str) or should_skip(prompt, cfg.hook_min_words, cfg.hook_topic_gate):
         return None
     session_id = payload.get("session_id")
 
@@ -142,7 +143,8 @@ def handle(payload: object, cfg: Config, factory: EmbedderFactory | None) -> str
 
     # Rank over every note, so that a strong match that is skipped (already in context)
     # still sets the bar: weaker notes must be close to it, or nothing is injected.
-    hits = corpus.search(prompt, k=None)
+    lexical = " ".join(topic_words(prompt)) if cfg.hook_topic_gate else None
+    hits = corpus.search(prompt, k=None, lexical_query=lexical)
     cosines = [h.cosine for h in hits if h.cosine is not None]
     floor = cfg.min_similarity
     if cosines:

@@ -71,8 +71,12 @@ class Corpus:
         query: str,
         k: int | None = 5,
         exclude: set[str] | None = None,
+        lexical_query: str | None = None,
     ) -> list[Hit]:
         """Hits best first. ``exclude`` holds relative paths that must not take part at all.
+
+        ``lexical_query``, when given, replaces ``query`` for the word and file-name rankings;
+        the embedding still sees the whole ``query``.
 
         With ``k=None`` every ranked note is returned, so callers can filter before cutting.
         """
@@ -80,7 +84,8 @@ class Corpus:
         exclude = exclude or set()
         allowed = [i for i, n in enumerate(notes) if n.rel not in exclude]
 
-        scores = self.bm25.scores(tokenize(query))
+        lexical_text = query if lexical_query is None else lexical_query
+        scores = self.bm25.scores(tokenize(lexical_text))
         lexical = sorted((i for i in allowed if scores[i] > 0), key=lambda i: -scores[i])
 
         cosines: dict[int, float] = {}
@@ -96,7 +101,7 @@ class Corpus:
 
         # A third ranking: notes whose file name is covered by the query. File names are
         # chosen by hand and say what a note is about, so a full match is a strong signal.
-        q_words = ascii_words(query)
+        q_words = ascii_words(lexical_text)
         names: dict[int, float] = {}
         for i in allowed:
             topic = name_words(notes[i].stem)

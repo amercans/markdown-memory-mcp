@@ -31,7 +31,7 @@ Only PyYAML is a hard dependency. numpy and fastembed (`embed`) and the MCP SDK 
 **Index update.** Each stored entry holds the relative path, the SHA-256 of the file, its mtime and the row in `vectors.npy`. A file is re-embedded if its path is new or its hash differs. A file that was only touched is not. Entries for deleted files are dropped. The vault is read in full on every run anyway, so the hash, not the mtime, is the source of truth. The mtime is stored for inspection.
 
 **Hook.**
-1. Parse stdin. Skip slash commands, prompts under three words and short acknowledgements.
+1. Parse stdin. Skip slash commands, prompts under `hook_min_words` words, short acknowledgements and (with `hook_topic_gate`) prompts with no topic word. Chat and stop words are also left out of the word and file-name rankings.
 2. Build the corpus with `require_index`: if embeddings are installed but no index exists, stop. The hook never builds an index and never downloads a model; the model is loaded with `local_files_only`.
 3. Re-embed changed files only if there are at most `hook_max_updates`. Otherwise use the stale index. Notes without a current vector can then only match lexically, and the hook refuses them (see invariants).
 4. Rank over all notes and find the best cosine. Then drop notes already injected in this session and (with `hook_skip_indexed`) notes that an index file links to, and keep up to `k` of the rest whose cosine is at least `min_similarity` and within `relative_margin` of the best. A note with no lexical match (BM25 score 0) must also reach `strong_similarity`, because embeddings alone rate unrelated topics too close. A strong match that is skipped therefore still stops weaker notes from being injected as filler.

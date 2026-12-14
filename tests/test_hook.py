@@ -288,8 +288,9 @@ def test_nothing_is_injected_when_the_best_match_is_already_in_context(indexed):
 
 def test_relative_margin_decides_how_close_a_runner_up_must_be(indexed, vault_dir):
     prompt = "cache control headers for static assets served by nginx"
+    # The runner-ups share only function words with this prompt; the topic gate would drop them.
     (vault_dir / ".markdown-memory.toml").write_text(
-        "min_similarity = 0.0\nrelative_margin = 2.0\n"
+        "min_similarity = 0.0\nrelative_margin = 2.0\nhook_topic_gate = false\n"
     )
     wide = call(load_config(str(vault_dir)), prompt)
     assert wide is not None and "nginx-cache-headers.md)" not in context(wide)
@@ -465,3 +466,53 @@ def test_quotes_stay_within_the_context_budget(vault_dir):
 def test_turkish_acknowledgements_are_skipped():
     assert hook.should_skip("teşekkürler", min_words=1)
     assert hook.should_skip("sağol devam", min_words=1)
+
+
+# --- topic gate
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "eyvallah süper olmuş",
+        "hmm emin değilim",
+        "bekle bir dakika",
+        "olur öyle yapalım",
+        "ok sounds good thanks",
+        "tamamdir sagol",
+    ],
+)
+def test_prompts_without_a_topic_word_are_skipped_by_the_gate(prompt):
+    assert hook.should_skip(prompt, min_words=1, topic_gate=True)
+    assert not hook.should_skip(prompt, min_words=1, topic_gate=False) or hook.is_acknowledgement(
+        prompt
+    )
+
+
+@pytest.mark.parametrize("prompt", ["signoff ne", "mac minide yap", "devam et sourdough", "hts?"])
+def test_one_topic_word_keeps_the_prompt(prompt):
+    assert not hook.should_skip(prompt, min_words=1, topic_gate=True)
+
+
+def test_chat_words_do_not_count_as_a_lexical_match(vault_dir, embedder):
+    from markdown_memory_mcp.search import build_corpus
+    from markdown_memory_mcp.text import topic_words
+
+    write_note(vault_dir, "chatter.md", "Tamam, devam. Süper olmuş, harika.\n")
+    cfg = load_config(str(vault_dir))
+    corpus = build_corpus(cfg, lambda: embedder)
+    prompt = "süper olmuş harika sourdough"
+    plain = {h.note.stem: h for h in corpus.search(prompt, k=None)}
+    gated = {
+        h.note.stem: h
+        for h in corpus.search(prompt, k=None, lexical_query=" ".join(topic_words(prompt)))
+    }
+    assert plain["chatter"].bm25 > 0
+    assert "chatter" not in gated or gated["chatter"].bm25 == 0
+    assert gated["sourdough-starter-feeding"].bm25 > 0
+
+
+def test_topic_gate_can_be_turned_off(vault_dir, embedder):
+    (vault_dir / ".markdown-memory.toml").write_text("hook_topic_gate = false\n")
+    cfg = load_config(str(vault_dir))
+    assert cfg.hook_topic_gate is False

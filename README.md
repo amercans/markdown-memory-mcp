@@ -155,6 +155,7 @@ Run `markdown-memory-mcp index` once first. For the prompt "how do I keep the st
 The hook is built never to get in the way of a prompt:
 
 - It prints nothing for slash commands, prompts shorter than `hook_min_words` words, and short acknowledgements such as "ok, thanks".
+- With `hook_topic_gate` (on by default) it also prints nothing for a prompt with no topic word: one made only of answers, thanks, fillers, pronouns and conversation verbs ("sounds good, go ahead", "hmm emin değilim", "bekle bir dakika"). The same words are left out of the word and file-name rankings, so a note never matches on "thanks" or "devam" alone; the embedding still sees the whole prompt. The list is English and Turkish, in `text.CHAT_WORDS`.
 - It does nothing until an index exists. It never downloads a model and never builds an index from scratch.
 - It updates the index itself only when at most `hook_max_updates` files changed. If more changed, it uses the index as it is. Run `markdown-memory-mcp index` to catch up.
 - It skips notes it already injected in the same session and, unless `hook_skip_indexed = false`, notes that an index file links to. Only their index line is in context, not their body, so a vault whose index is a list of one-line pointers usually wants them injected.
@@ -236,6 +237,7 @@ hook_skip_indexed = true
 hook_min_words = 3
 hook_snippet_chars = 0
 hook_name_match = true
+hook_topic_gate = true
 
 [index_budget_bytes]
 soft = 13000
@@ -262,6 +264,7 @@ hard = 15000
 | `hook_min_words` | `3` | Shortest prompt, in words, the hook acts on. `1` lets short questions such as "what is acme" through; acknowledgements are still skipped. |
 | `hook_snippet_chars` | `0` | Length of the quoted paragraph under each injected note. `0` turns quoting off. Quotes put note bodies into the prompt context; see the hook section. |
 | `hook_name_match` | `true` | Keep a note whose file name the prompt fully names, whatever its cosine. File-name ranking stays on either way. |
+| `hook_topic_gate` | `true` | Skip prompts with no topic word, and leave chat and stop words out of the word and file-name rankings. |
 
 `MARKDOWN_MEMORY_CACHE` sets the cache directory. Otherwise it is `$XDG_CACHE_HOME/markdown-memory-mcp` or `~/.cache/markdown-memory-mcp`. Each vault and model pair gets its own subdirectory, and the downloaded models live in `models/` next to them.
 

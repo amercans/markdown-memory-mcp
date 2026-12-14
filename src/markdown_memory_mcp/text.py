@@ -104,6 +104,42 @@ STOP_WORDS = frozenset(
 )
 
 
+# Chat words that name no topic: answers, thanks and praise, discourse fillers, pronouns and
+# the generic verbs of steering a conversation ("devam et", "bastan anlat"). A prompt made of
+# nothing else gets no notes, and these words never count as a lexical match. ASCII-folded.
+CHAT_WORDS = frozenset(
+    """
+    ok okay okey oke k yes yep yeah no nope sure fine right thanks thank thx ty great good nice
+    cool perfect awesome lgtm hmm hm mm uh um wait sorry please go ahead continue proceed done
+    got it do so very much lot all works worked sounds looks again later now then just yet
+    i me you we it this that these those is are was be am will would should could
+    evet hayir tamam tamamdir peki olur olmaz olsun oldu olmadi olmus oluyor aynen tabi tabii
+    elbette kesinlikle yok var hi hih hmmm ee eee ya yaa he hee hadi haydi
+    tesekkur tesekkurler ederim ederiz sagol sagolun eyvallah eline saglik harika super
+    mukemmel guzel iyi efsane bravo helal muhtesem
+    simdi simdilik zaman neyse bosver yani iste aslinda galiba sanirim belki acaba hani sey
+    bence bana sana bunu sunu onu bu su o ben sen biz siz onlar bir biraz az cok daha en hep
+    hic her hepsi hepsini kadar gibi icin ile ve veya ama fakat ancak de da ki mi mu ne nasil
+    neden niye nicin
+    devam et etmek edelim ederim etsin yap yapalim yapar yapin bak bakiyorum bakalim bakar
+    gec gecelim gecebiliriz anla anladim anlamadim anlat anlatir anlatsana acikla aciklar
+    tekrar bastan sonra once sonraki sonrakine dakika saniye bekle dur durun ver
+    emin degil degilim bilmiyorum bilmem dogru soyluyorsun mantikli oyle boyle soyle
+    onayla onayliyorum onaylandi misin musun miyim muyum miyiz muyuz
+    """.split()  # noqa: SIM905 - a word list reads better as prose
+)
+
+
+def topic_words(text: str) -> list[str]:
+    """Words of ``text`` that can name a topic: no stop words or chat words, two letters or more."""
+    out = []
+    for w in words(text):
+        a = w.translate(_ASCII)
+        if len(w) >= 2 and a not in STOP_WORDS and a not in CHAT_WORDS:
+            out.append(w)
+    return out
+
+
 def ascii_fold(word: str) -> str:
     """``fold`` plus Turkish letters mapped to ASCII, for comparing with hand-typed lists."""
     return fold(word).translate(_ASCII)

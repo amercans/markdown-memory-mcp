@@ -6,6 +6,16 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
+### Added
+- Hook: `hook_topic_gate` (on by default). A prompt with no topic word (only answers,
+  thanks, fillers, pronouns and conversation verbs, English and Turkish) injects nothing, and
+  those words no longer count as a word or file-name match. Measured on a private vault:
+  noise prompts that injected notes fell from 7/10 to 1/10 and from 16/20 to 3/20 on a set
+  written before the change, with recall on a 48-question blind set unchanged (40/48).
+- `search` takes an optional `lexical_query` for the word and file-name rankings.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

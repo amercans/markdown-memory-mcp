@@ -40,6 +40,7 @@ class Config:
     hook_min_words: int = 3
     hook_snippet_chars: int = 0
     hook_name_match: bool = True
+    hook_topic_gate: bool = True
 
 
 _KEYS = {
@@ -61,6 +62,7 @@ _KEYS = {
     "hook_min_words",
     "hook_snippet_chars",
     "hook_name_match",
+    "hook_topic_gate",
 }
 
 
@@ -157,7 +159,7 @@ def _validate(data: dict[str, Any]) -> dict[str, Any]:
         parsed = _number(data, key, kind, lo, hi)
         if parsed is not None:
             values[key] = parsed
-    for key in ("hook_skip_indexed", "hook_name_match"):
+    for key in ("hook_skip_indexed", "hook_name_match", "hook_topic_gate"):
         if key in data:
             if not isinstance(data[key], bool):
                 raise ConfigError(f"{key} must be true or false")
